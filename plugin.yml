@@ -1,6 +1,6 @@
 id: kidev.weekly-revenge
 name: Weekly Revenge
-version: 0.1.0
+version: 1.0.0
 author: kidev
 description: Attack last week's weekly challenge winner's build with the wave they held, and order the attackers to break through.
 proleak: ">=0.1"
