@@ -1,0 +1,44 @@
+"""The player's orders of a run, kept for the next one, apart so they can be tested without the
+game. Units get new ids each run, so an order names its attacker by the place it came in (0 for
+the first unit of the wave) and its target by the fighter's type and build spot."""
+
+# The player's slot: their lane is the one attacked, and the server tells them how the run goes.
+PLAYER = 1
+
+
+def fighter_key(unit_type, x, z):
+    """A fighter as the next run knows it again: its type and its build spot, to the half square."""
+    return (unit_type, round(x * 2) / 2, round(z * 2) / 2)
+
+
+class Plan:
+    """Orders by the time they were given, in server ms since the run began."""
+
+    def __init__(self):
+        self.orders = []
+
+    def move(self, at, attacker, x, z):
+        self.orders.append((at, attacker, ("move", float(x), float(z))))
+
+    def attack(self, at, attacker, target):
+        """`target` is a fighter_key."""
+        self.orders.append((at, attacker, ("attack", target)))
+
+    def clear(self):
+        self.orders.clear()
+
+    def __len__(self):
+        return len(self.orders)
+
+    def replay(self):
+        """The orders in the order they were given: `(at, attacker, order)`."""
+        return sorted(self.orders, key=lambda o: o[0])
+
+
+def target_of(order, fighters):
+    """The unit id an order of the plan aims at in this run: for an attack, the fighter with its
+    key in `fighters` (id to key), None when that fighter is not there."""
+    kind, *rest = order
+    if kind != "attack":
+        return None
+    return next((unit for unit, key in fighters.items() if key == rest[0]), None)
