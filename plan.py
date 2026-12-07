@@ -27,6 +27,17 @@ class Plan:
     def clear(self):
         self.orders.clear()
 
+    def copy(self):
+        """The orders as they stand, for `load` to bring back."""
+        return list(self.orders)
+
+    def load(self, orders):
+        self.orders = list(orders)
+
+    def ordered(self):
+        """How many attackers the orders steer."""
+        return len({attacker for _, attacker, _ in self.orders})
+
     def __len__(self):
         return len(self.orders)
 

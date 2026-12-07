@@ -1,21 +1,32 @@
-"""Client scope: the player's computer. A right click orders the selected attackers, so it pings
-nothing while the run plays."""
-import datetime
-
+"""Client scope: the player's computer. The game's Objectives panel shows the scores and the
+run's buttons, as in the weekly challenge, and a right click orders the selected attackers, so it
+pings nothing while the run plays."""
 from proleak import assets, camera, chat, data, errors, game, log, modes, on, ui, world
 from proleak import input as keys
 
 from .plan import PLAYER
-from .score import attackers, covers_spawn, result
+from .score import (
+    IMAGES,
+    attackers,
+    covers_spawn,
+    message,
+    run_line,
+    score_of,
+    verdict,
+    welcome,
+)
 
 HEADER = "Weekly Revenge"
 # How far around the wave's spawn the cave over it and the ivy at its mouth are looked for, in map
 # units: the lane's own stand within 4.5 of it, the next lane's some 20 away.
 CAVE_RADIUS = 4.5
+# The weekly challenge's colour for its welcome and its scores in the chat.
+CHAT_COLOR = "#60cbdd"
+RESULT_SECONDS = 20
+HINT = ("Score is based off of how much of the wave still walks when it leaks (0-100%, the mercenaries "
+        "count on top). If the winner's build holds, the score is 0.")
 
-state = {"winner": None, "ordered": set(), "deviation": 0.0, "playing": False}
-# The run's buttons under the pause button, by the phase the server says the run is in.
-BUTTONS = {"start": [("Start", "start")], "running": [("Restart", "restart"), ("Reset", "reset")]}
+state = {"winner": None, "playing": False}
 
 
 def on_load(ctx):
@@ -36,8 +47,7 @@ def pressed(what):
 
 @on("game.started")
 def started(ev):
-    state.update(winner=None, ordered=set(), deviation=0.0, playing=False)
-    show(None)
+    state.update(winner=None, playing=False)
     playing = modes.playing("revenge")
     ui.right_click_pings(not playing)
     if not playing:
@@ -51,48 +61,47 @@ def started(ev):
     if wave is None or wave.unit is None:
         return
     state.update(winner=winner, playing=True)
-    show(None)
+    ui.hide_hud("ready_button", "fighter_buttons")
     clear_cave(PLAYER)
-    modes.tell("winner", {"build": build, "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", []))})
+    modes.tell("winner", {"build": build, "goal": score_of(winner.get("leakPercent", 0)),
+                          "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", []))})
     # The lane seen the other way round, the spawn at the bottom of the screen: the game's own
     # inverted camera, its panning turned with it.
     camera.invert()
-    ui.toast(f"{winner['displayName']} held wave {wave.number} with this build. Their wave and mercenaries are "
-             "yours: press Start, select attackers, right-click the ground to send them there or a fighter "
-             "to attack it. Restart plays the wave again with your orders; Reset forgets them.",
-             header=HEADER, seconds=15)
+    chat.say(welcome(winner, wave.number), color=CHAT_COLOR)
 
 
-# What the server says of the run: ready, running, held by the build, won, and the deviation.
-@modes.told("ready")
-def ready(ev):
-    show("start")
+@modes.told("state")
+def run_state(ev):
+    """The panel as the weekly challenge's: the hint, the player's best, the winner's score, and
+    the buttons the run's phase allows."""
+    if not state["playing"]:
+        return
+    winner = state["winner"]
+    goal = score_of(winner.get("leakPercent", 0))
+    items = [HINT, f"Your Best Score: {ev.data['best']}", f"{winner['displayName']}'s Score: {goal}"]
+    phase = ev.data["phase"]
+    if phase == "waiting":
+        items.append(("Start wave", lambda: pressed("start")))
+        if ev.data["best_orders"]:
+            items.append(("Load my best orders", lambda: pressed("load_best")))
+        if ev.data["kept"]:
+            items.append(("Forget my orders", lambda: pressed("forget")))
+    elif phase == "running":
+        items.append(("Reset wave", lambda: pressed("reset")))
+    ui.objectives(items)
 
 
-@modes.told("running")
-def running(ev):
-    show("running")
-    kept = ev.data["kept"]
-    if kept:
-        ui.toast(f"The wave comes again with your {kept} orders.", header=HEADER)
-
-
-@modes.told("fell")
-def fell(ev):
-    ui.toast("The winner's build held. Restart to try again with your orders, or Reset to start over.",
-             header=HEADER, seconds=8)
-
-
-@modes.told("won")
-def won(ev):
-    if state["playing"]:
-        say_result(ev.data["percent"])
-        finish()
-
-
-@modes.told("deviation")
-def deviation(ev):
-    state["deviation"] = ev.data["total"]
+@modes.told("scored")
+def scored(ev):
+    """A run's score against the goal: whether it beats it, and never an end. The next try waits."""
+    if not state["playing"]:
+        return
+    d = ev.data
+    kind = verdict(d["score"], d["goal"], d["best"])
+    ui.toast(message(kind, d["score"], d["goal"], d["best"], state["winner"]["displayName"]),
+             seconds=RESULT_SECONDS, image=IMAGES[kind])
+    chat.say(run_line(d["percent"], d["ordered"], d["deviation"]), color=CHAT_COLOR)
 
 
 # A right-click orders the selected attackers: on one of the player's fighters, to attack it; on
@@ -102,7 +111,6 @@ def attack(ev):
     chosen = selected_attackers()
     if state["playing"] and chosen and ev.unit.is_mine:
         modes.tell("attack", {"units": chosen, "target": ev.unit.id})
-        state["ordered"].update(chosen)
 
 
 @keys.click(button=1, on="ground")
@@ -110,7 +118,6 @@ def move(ev):
     chosen = selected_attackers()
     if state["playing"] and chosen:
         modes.tell("move", {"units": chosen, "x": ev.world_x, "z": ev.world_z})
-        state["ordered"].update(chosen)
 
 
 def selected_attackers():
@@ -130,28 +137,10 @@ def clear_cave(slot):
     log.info(f"REVENGE cave over the spawn: hid {sorted(d.path for d in cave)}")
 
 
-def show(phase):
-    """The run's buttons for the phase (None: none). The game's Ready button hides while they show,
-    and the fighter buttons while the run plays: the player builds nothing."""
-    ui.top_buttons([(label, lambda what=what: pressed(what)) for label, what in BUTTONS.get(phase, [])])
-    hidden = []
-    if state["playing"]:
-        hidden.append("fighter_buttons")
-    if phase:
-        hidden.append("ready_button")
-    ui.hide_hud(*hidden)
-
-
-def say_result(percent):
-    week = datetime.date.today().strftime("%G-W%V")
-    line = result(week, state["winner"]["displayName"], percent, len(state["ordered"]), state["deviation"])
-    ui.toast(line, header=HEADER, seconds=15)
-    chat.say(line)
-
-
 @game.on_end
 def finish():
-    """The run is over: the buttons go, and the bottom bar and right clicks are the game's again."""
+    """The game is over: the panel goes, and the bottom bar and right clicks are the game's again."""
     state["playing"] = False
-    show(None)
+    ui.objectives([])
+    ui.hide_hud()
     ui.right_click_pings(True)

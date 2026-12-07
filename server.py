@@ -1,10 +1,11 @@
 """Server scope: the local server runs the mode. The winner's wave comes down the lane in slow
-motion, the player's orders steer it, a restart plays it again with the orders kept, and any
-leak wins."""
+motion and the player's orders steer it. A leak scores the share of the wave still walking, as
+the weekly challenge scores a leak; 2 s later the wave is reset for another try, with the orders
+kept. A held wave scores 0. The game never ends: the player tries again for a better score."""
 from proleak import log, modes
 
 from .plan import PLAYER, Plan, fighter_key, target_of
-from .score import deviation
+from .score import deviation, score_of
 
 # The build phase waits for the player's start.
 WAIT_SECONDS = 3600
@@ -18,19 +19,23 @@ WEIGH_MS = 100
 # The wave comes at this speed, until it is all on the lane and SLOW_AFTER_MS of game time more.
 SLOW = 0.25
 SLOW_AFTER_MS = 1000
-# A restart plays out the run's end this fast.
+# A leak is scored at once and the wave reset this long after, as in the weekly challenge.
+RESET_AFTER_LEAK_MS = 2000
+# A reset plays out the run's end this fast.
 FAST = 8.0
-# After a wave ends the server makes the fighters again; a run starts once they stand.
+# After a wave ends the server makes the fighters again; the next run waits until they stand.
 FIGHTERS_BACK_MS = 3000
 
 # The winner's wave and mercenaries, as the wave of the player's lane.
 attacking = []
 plan = Plan()
-# phase: waiting (for the first start), running, restarting, lost (the wave was cleared), over.
-run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}, "ready_at": 0}
-# Each ordered unit's last order, the deviation so far, and its timer while a unit follows an order.
+# phase: waiting (for a start), running, scored (a leak, the reset to come), resetting.
+run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}, "wave_ended": False}
+# The player's best score of this game and the orders that made it; the goal to beat.
+best = {"score": 0, "orders": None, "goal": 0}
+# Each ordered unit's last order, the deviation this run, and its timer while a unit follows an order.
 orders = {}
-strayed = {"total": 0.0, "told": 0.0}
+strayed = {"total": 0.0}
 weighing = {"timer": None}
 
 
@@ -42,17 +47,17 @@ def nothing_to_pick_or_buy(ev):
         player.lock(control, LOCK_REASON)
 
 
-# The client scope's messages: the winner's build, Start, Restart or Reset, and orders.
+# The client scope's messages: the winner's build, the panel's buttons, and orders.
 @modes.heard("winner")
 def winner(ev):
     ev.game.load_build(ev.data["build"])
     attacking[:] = ev.data["attackers"]
     plan.clear()
-    strayed.update(total=0.0, told=0.0)
-    run.update(phase="waiting", ready_at=0)
+    best.update(score=0, orders=None, goal=int(ev.data["goal"]))
+    run.update(phase="waiting")
     weighing["timer"] = None
-    ev.game.tell(PLAYER, "ready", {})
-    log.info(f"REVENGE winner's build loaded, {len(attacking)} attackers wait for the start")
+    tell_state(ev.game)
+    log.info(f"REVENGE winner's build loaded, {len(attacking)} attackers wait for the start, goal {best['goal']}")
 
 
 @modes.heard("start")
@@ -61,11 +66,26 @@ def start(ev):
         begin(ev.game)
 
 
-@modes.heard("restart")
 @modes.heard("reset")
-def again(ev):
-    if run["phase"] in ("waiting", "running", "lost"):
-        restart(ev.game, reset=ev.message == "reset")
+def reset_wave(ev):
+    """The wave is reset without a score, as the weekly challenge's Reset wave does."""
+    if run["phase"] == "running":
+        reset(ev.game)
+        log.info("REVENGE wave reset without a score")
+
+
+@modes.heard("forget")
+def forget(ev):
+    if run["phase"] == "waiting":
+        plan.clear()
+        tell_state(ev.game)
+
+
+@modes.heard("load_best")
+def load_best(ev):
+    if run["phase"] == "waiting" and best["orders"] is not None:
+        plan.load(best["orders"])
+        tell_state(ev.game)
 
 
 @modes.heard("move")
@@ -82,7 +102,7 @@ def spawned(ev):
     slow motion lasts a second more."""
     if ev.type not in attacking:
         return
-    if run["phase"] == "restarting":
+    if run["phase"] == "resetting":
         ev.unit.kill()
         return
     if not run["units"]:
@@ -97,36 +117,44 @@ def spawned(ev):
 @modes.on("wave.leaked", lane=PLAYER)
 @modes.on("lane.leaked", lane=PLAYER)
 def broke_through(ev):
-    won(ev.game, ev.percent)
+    if run["phase"] != "running":
+        return
+    scored(ev.game, ev.percent)
+    game = ev.game
+    game.after(RESET_AFTER_LEAK_MS, lambda: reset(game))
 
 
 @modes.on("lane.cleared", lane=PLAYER)
 def held(ev):
-    if run["phase"] != "running":
-        return
-    run["phase"] = "lost"
-    ev.game.speed = None
-    ev.game.tell(PLAYER, "fell", {})
-    log.info("REVENGE the wave was cleared: restart to try again")
+    if run["phase"] == "running":
+        scored(ev.game, 0.0)
+        run["phase"] = "resetting"
+        if run["wave_ended"]:
+            back_soon(ev.game)
 
 
 @modes.on("wave.ended")
 def wave_over(ev):
-    run["ready_at"] = ev.game.tick + FIGHTERS_BACK_MS
-    if run["phase"] == "restarting":
-        game = ev.game
-        game.after(FIGHTERS_BACK_MS, lambda: begin(game))
+    run["wave_ended"] = True
+    if run["phase"] == "resetting":
+        back_soon(ev.game)
+
+
+def back_soon(game):
+    """The fighters stand again a moment after a wave ends: then the next run may start."""
+    game.after(FIGHTERS_BACK_MS, lambda: waiting(game))
 
 
 def begin(game):
     """A run: the wave comes now, slowly, and the kept orders are given again at their times."""
-    run.update(phase="running", began=game.tick, units=[], fighters={})
+    run.update(phase="running", began=game.tick, units=[], fighters={}, wave_ended=False)
     orders.clear()
+    strayed["total"] = 0.0
     game.speed = SLOW
     game.start_wave()
     for at, attacker, order in plan.replay():
         game.after(max(at, 1), lambda a=attacker, o=order: give(game, a, o))
-    game.tell(PLAYER, "running", {"kept": len(plan)})
+    tell_state(game)
     log.info(f"REVENGE run begins, {len(plan)} orders kept")
 
 
@@ -135,31 +163,47 @@ def full_speed(game):
         game.speed = None
 
 
-def won(game, percent):
-    """The run is won: the player hears the leak's size, and the game ends."""
-    if run["phase"] != "running":
+def scored(game, percent):
+    """The run is scored against the goal and the best so far; a new best keeps its orders."""
+    run["phase"] = "scored"
+    game.speed = None
+    score = score_of(percent)
+    before = best["score"]
+    if score > before:
+        best.update(score=score, orders=plan.copy())
+    game.tell(PLAYER, "scored", {"percent": percent, "score": score, "goal": best["goal"], "best": before,
+                                 "ordered": plan.ordered(), "deviation": strayed["total"]})
+    log.info(f"REVENGE run scored {score} against the goal of {best['goal']} (best before {before})")
+
+
+def reset(game):
+    """The run ends at once: the attackers still walking fall, and the wave waits for a start."""
+    if run["phase"] not in ("running", "scored"):
         return
-    run["phase"] = "over"
-    game.tell(PLAYER, "won", {"percent": percent})
-    log.info(f"REVENGE the attackers broke through with {percent:.0f}% of the wave: won")
-    game.end(won=True)
+    run["phase"] = "resetting"
+    game.speed = FAST
+    for unit_id in run["units"]:
+        unit = game.unit(unit_id)
+        if unit is not None:
+            unit.controlled = False
+            unit.kill()
+    orders.clear()
+    tell_state(game)
+    if run["wave_ended"]:
+        back_soon(game)
 
 
-def restart(game, reset):
-    """The run ends at once and the wave comes again; a reset forgets the orders first."""
-    if reset:
-        plan.clear()
-    if run["phase"] == "running":
-        run["phase"] = "restarting"
-        game.speed = FAST
-        for unit_id in run["units"]:
-            unit = game.unit(unit_id)
-            if unit is not None:
-                unit.controlled = False
-                unit.kill()
-    elif run["phase"] in ("waiting", "lost"):
-        run["phase"] = "restarting"
-        game.after(max(run["ready_at"] - game.tick, 1), lambda: begin(game))
+def waiting(game):
+    if run["phase"] == "resetting":
+        run["phase"] = "waiting"
+        game.speed = None
+        tell_state(game)
+
+
+def tell_state(game):
+    """The client's panel follows the run: its phase, the orders kept, and whether a best's are."""
+    game.tell(PLAYER, "state", {"phase": run["phase"], "kept": len(plan), "best": best["score"],
+                                "best_orders": best["orders"] is not None and best["orders"] != plan.orders})
 
 
 def order_units(game, kind, sent):
@@ -234,7 +278,3 @@ def weigh(game):
     if not orders:
         game.cancel(weighing["timer"])
         weighing["timer"] = None
-    # The player hears it as it grows, at most every tenth of a point.
-    if strayed["total"] - strayed["told"] >= 0.1:
-        strayed["told"] = strayed["total"]
-        game.tell(PLAYER, "deviation", {"total": strayed["total"]})

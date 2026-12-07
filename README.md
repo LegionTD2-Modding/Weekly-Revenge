@@ -11,22 +11,28 @@ and you are the wave.
   game picks your legion without its legion window, the bottom bar shows no fighters to build and
   no upgrades, and the workers, King upgrades, rerolls and selling are greyed out. The cave over
   the spawn and the ivy over its mouth are cleared away so the attackers show as they come out.
-- Press **Start**, in the top bar under the pause button, where a replay's wave buttons stand (the
-  game's Ready button is hidden). Their wave comes down the lane with the mercenaries they
-  received, in slow motion (a quarter of the game's speed) until all of it is on the lane and a
-  second of game time more, then at the game's speed.
+- The chat welcomes you as the weekly challenge does: who won, when, and the score to beat. The
+  game's Objectives panel, at the right of the screen, shows how the score works, your best score
+  and the winner's, and the buttons of the run (the game's Ready button is hidden).
+- Press **Start wave**. Their wave comes down the lane with the mercenaries they received, in slow
+  motion (a quarter of the game's speed) until all of it is on the lane and a second of game time
+  more, then at the game's speed.
 - Left-click an attacker to select it (or drag over several). Right-click the ground to send the
   selected attackers there, or right-click a fighter to attack it. An attacker follows your order
   until it reaches the point or its target is dead, then its own AI takes it again. In this mode a
   right click orders and pings nothing (Alt and a click still pings).
-- **Restart** plays the wave again from the start, and gives your orders again, each at the time
-  you gave it, to the attacker that came in the same place. **Reset** plays it again and forgets
-  your orders. When the winner's build holds, the wave waits for a restart.
-- A leak wins at once, as in the weekly challenge: an attacker walking past the end of the lane,
-  or the last fighter falling. The game's own leak banners and pings stay off: you are the
-  attacker. The leak is the share of the wave's bounty still walking. The result names the units
-  you ordered, your deviation and the leak: `Weekly Revenge 2026-W44 vs <winner>: WIN, 1 unit
-  ordered, deviation 3.2, leak 12%`. Deviation counts the seconds a unit was yours, each weighted
-  by how far your orders strayed from what its own AI would have done then: 0 for the same target
-  or direction, 1 for another target, standing still or the opposite direction. Fewer units, then
-  less deviation, then a bigger leak rank higher.
+- The score works as the weekly challenge's, seen from the other side. A leak (an attacker walking
+  past the end of the lane, or the last fighter falling) scores the share of the wave's bounty
+  still walking. The mercenaries count on top of the wave, so a score can pass 100. A wave the
+  build holds scores 0. The winner's score is the share their build let through. After each try a
+  message says whether your score beats theirs, in the weekly challenge's words. The game goes on
+  after every try, so you can keep playing for a better score and leave when you are done.
+- Two seconds after a leak the mode resets the wave, and the next try waits for **Start wave**. Each
+  try gives your orders again, each at the time you gave it, to the attacker that came in the
+  same place. **Reset wave** ends a try at once without a score. **Forget my orders** clears them,
+  and **Load my best orders** brings back the orders of your best score this game.
+- After each try the chat names the leak, the score, the units you ordered and your deviation.
+  Deviation counts the seconds a unit was yours, each weighted by how far your orders strayed from
+  what its own AI would have done then: 0 for the same target or direction, 1 for another target,
+  standing still or the opposite direction. The game's own leak banners and pings stay off: you
+  are the attacker.

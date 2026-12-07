@@ -1,5 +1,6 @@
-"""The challenge's attackers, how far the player strays from the AI, and the result line, apart so
-they can be tested without the game."""
+"""The challenge's attackers, its score, how far the player strays from the AI, and what the
+player reads, apart so they can be tested without the game."""
+import datetime
 import math
 
 
@@ -7,6 +8,67 @@ def attackers(wave_unit, wave_count, mercenaries):
     """The unit types that attack, in the order they come: the wave's, then the mercenaries the
     winner received."""
     return [wave_unit] * wave_count + list(mercenaries)
+
+
+def score_of(leak_percent):
+    """A run's score: the share of the wave still walking when it leaked (the mercenaries count on
+    top of the wave, so it can pass 100), and 0 when the build held. The winner's score is theirs."""
+    return max(0, round(leak_percent))
+
+
+def verdict(score, goal, best):
+    """How a run's score reads against the goal and the player's best before it, as the weekly
+    challenge tells it: "short" (the goal stands), "beat" (the goal falls for the first time),
+    "record" (a new best past the goal) or "behind" (past the goal, short of the best)."""
+    if score <= goal:
+        return "short"
+    if score <= best:
+        return "behind"
+    return "beat" if best <= goal else "record"
+
+
+# The game's own images for each verdict.
+IMAGES = {"short": "icons/Leaked.png", "beat": "icons/LeakedThem.png", "record": "icons/LeakedThem.png", "behind": "icons/LeakedThem.png"}
+
+
+def message(kind, score, goal, best, winner):
+    """The line shown after a run, in the weekly challenge's words."""
+    if kind == "short":
+        return f"Oh no! Your score of {score} did not beat the goal of {goal} set by {winner}."
+    if kind == "beat":
+        return f"Congratulations! Your score of {score} beat the goal of {goal} set by {winner}."
+    if kind == "record":
+        return f"Congratulations! You set a new personal record with a score of {score}!"
+    return f"Your score of {score} beat {winner}, but didn't beat your earlier score of {best}."
+
+
+def run_line(leak_percent, ordered, strayed):
+    """The chat line after a run: what leaked, the score, the units ordered and the deviation."""
+    score = score_of(leak_percent)
+    how = (f"Your attackers leaked with {leak_percent:.0f}% of the wave still walking, giving you a score of {score}."
+           if leak_percent > 0 else "The winner's build held the whole wave, giving you a score of 0.")
+    return f"{how} {ordered} unit{'s' if ordered != 1 else ''} ordered, deviation {strayed:.1f}."
+
+
+def welcome(winner, wave_number):
+    """The chat's welcome, as the weekly challenge's: who won, when, and the score to beat."""
+    goal = score_of(winner.get("leakPercent", 0))
+    played = played_on(winner.get("timestamp", ""))
+    when = f" on {played}" if played else ""
+    return (f"Welcome to Weekly Revenge! This build won last week's weekly challenge for {winner.get('displayName', '???')}, "
+            f"a {winner.get('rating', 0)} player{when}. It let {goal}% of wave {wave_number} through, giving them a score of "
+            f"{goal}. Their wave and the mercenaries they received are yours: if your attack leaks more, you beat them. "
+            "Select attackers, then right-click the ground to send them there or a fighter to attack it. Your orders "
+            "come again on the next try.")
+
+
+def played_on(timestamp):
+    """A challenge's date as the game writes it, "Thursday, 03 December 2026"; empty when the
+    timestamp is not a date."""
+    try:
+        return datetime.date.fromisoformat(str(timestamp)[:10]).strftime("%A, %d %B %Y")
+    except ValueError:
+        return ""
 
 
 def deviation(order, choice, x, z):
@@ -30,15 +92,6 @@ def deviation(order, choice, x, z):
         return 0.0 if math.hypot(ax, az) == math.hypot(px, pz) else 1.0
     cosine = (ax * px + az * pz) / (math.hypot(ax, az) * math.hypot(px, pz))
     return math.degrees(math.acos(max(-1.0, min(1.0, cosine)))) / 180.0
-
-
-def result(week, winner, leak_percent, ordered, strayed):
-    """The line shown at the end: a win is any leak. Fewer units ordered and less deviation (seconds
-    in control, weighted by how far each strayed from the AI) rank higher; a bigger leak ranks
-    higher."""
-    outcome = "WIN" if leak_percent > 0 else "LOSS"
-    return (f"Weekly Revenge {week} vs {winner}: {outcome}, {ordered} unit{'s' if ordered != 1 else ''} ordered, "
-            f"deviation {strayed:.1f}, leak {leak_percent:.0f}%")
 
 
 # The doodads that cover the lane's spawn, by the words in their path: the 2v2 map's
