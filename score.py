@@ -30,16 +30,31 @@ def verdict(score, goal, best):
 # The game's own images for each verdict.
 IMAGES = {"short": "icons/Leaked.png", "beat": "icons/LeakedThem.png", "record": "icons/LeakedThem.png", "behind": "icons/LeakedThem.png"}
 
+# The weekly challenge's colours: its chat lines, the names and numbers they pick out, a score
+# short of the goal, and a score past it.
+BLUE = "#60cbdd"
+GOLD = "#ffe991"
+YELLOW = "#ffff00"
+GREEN = "#8ff110"
+
+
+# What the player reads comes as parts, `(text, colour)`, a colour of None keeping the line's own.
+
+def plain(parts):
+    """The parts' text, without their colours."""
+    return "".join(text for text, _ in parts)
+
 
 def message(kind, score, goal, best, winner):
-    """The line shown after a run, in the weekly challenge's words."""
+    """The parts of the line shown after a run, in the weekly challenge's words and colours."""
+    name = (winner, GOLD)
     if kind == "short":
-        return f"Oh no! Your score of {score} did not beat the goal of {goal} set by {winner}."
+        return [("Oh no! Your score of ", None), (str(score), YELLOW), (f" did not beat the goal of {goal} set by ", None), name, (".", None)]
     if kind == "beat":
-        return f"Congratulations! Your score of {score} beat the goal of {goal} set by {winner}."
+        return [("Congratulations! Your score of ", None), (str(score), GREEN), (f" beat the goal of {goal} set by ", None), name, (".", None)]
     if kind == "record":
-        return f"Congratulations! You set a new personal record with a score of {score}!"
-    return f"Your score of {score} beat {winner}, but didn't beat your earlier score of {best}."
+        return [(f"Congratulations! You set a new personal record with a score of {score}!", None)]
+    return [(f"Your score of {score} beat ", None), name, (", but didn't beat your earlier score of ", None), (str(best), GREEN), (".", None)]
 
 
 def run_line(leak_percent, ordered, strayed):
@@ -51,15 +66,18 @@ def run_line(leak_percent, ordered, strayed):
 
 
 def welcome(winner, wave_number):
-    """The chat's welcome, as the weekly challenge's: who won, when, and the score to beat."""
+    """The parts of the chat's welcome, as the weekly challenge's: who won, when, and the score to
+    beat."""
     goal = score_of(winner.get("leakPercent", 0))
     played = played_on(winner.get("timestamp", ""))
-    when = f" on {played}" if played else ""
-    return (f"Welcome to Weekly Revenge! This build won last week's weekly challenge for {winner.get('displayName', '???')}, "
-            f"a {winner.get('rating', 0)} player{when}. It let {goal}% of wave {wave_number} through, giving them a score of "
-            f"{goal}. Their wave and the mercenaries they received are yours: if your attack leaks more, you beat them. "
-            "Select attackers, then right-click the ground to send them there or a fighter to attack it. Your orders "
-            "come again on the next try.")
+    when = [(" on ", None), (played, GOLD)] if played else []
+    advice = ("Their wave and the mercenaries they received are yours: if your attack leaks more, you beat them. "
+              "Select attackers, then right-click the ground to send them there or a fighter to attack it. Your "
+              "orders come again on the next try. Your best score and its orders stay until the next weekly challenge.")
+    return ([("Welcome to Weekly Revenge! This build won last week's weekly challenge for ", None),
+             (winner.get("displayName", "???"), GOLD), (f", a {winner.get('rating', 0)} player", None)] + when
+            + [(". It let ", None), (f"{goal}%", GOLD), (f" of wave {wave_number} through, giving them a score of ", None),
+               (str(goal), GOLD), (". " + advice, None)])
 
 
 def played_on(timestamp):

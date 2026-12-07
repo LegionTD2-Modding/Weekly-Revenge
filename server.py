@@ -31,7 +31,8 @@ attacking = []
 plan = Plan()
 # phase: waiting (for a start), running, scored (a leak, the reset to come), resetting.
 run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}, "wave_ended": False}
-# The player's best score of this game and the orders that made it; the goal to beat.
+# The player's best score at this challenge and the orders that made it (the client keeps them
+# between games); the goal to beat.
 best = {"score": 0, "orders": None, "goal": 0}
 # Each ordered unit's last order, the deviation this run, and its timer while a unit follows an order.
 orders = {}
@@ -54,6 +55,11 @@ def winner(ev):
     attacking[:] = ev.data["attackers"]
     plan.clear()
     best.update(score=0, orders=None, goal=int(ev.data["goal"]))
+    kept = ev.data.get("best")
+    if kept:
+        restored = Plan()
+        restored.load(kept["orders"])
+        best.update(score=int(kept["score"]), orders=restored.copy())
     run.update(phase="waiting")
     weighing["timer"] = None
     tell_state(ev.game)
@@ -171,6 +177,7 @@ def scored(game, percent):
     before = best["score"]
     if score > before:
         best.update(score=score, orders=plan.copy())
+        game.tell(PLAYER, "best", {"score": score, "orders": plan.copy()})
     game.tell(PLAYER, "scored", {"percent": percent, "score": score, "goal": best["goal"], "best": before,
                                  "ordered": plan.ordered(), "deviation": strayed["total"]})
     log.info(f"REVENGE run scored {score} against the goal of {best['goal']} (best before {before})")

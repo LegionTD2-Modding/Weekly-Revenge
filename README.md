@@ -25,12 +25,15 @@ and you are the wave.
   past the end of the lane, or the last fighter falling) scores the share of the wave's bounty
   still walking. The mercenaries count on top of the wave, so a score can pass 100. A wave the
   build holds scores 0. The winner's score is the share their build let through. After each try a
-  message says whether your score beats theirs, in the weekly challenge's words. The game goes on
-  after every try, so you can keep playing for a better score and leave when you are done.
+  message says whether your score beats theirs, in the weekly challenge's words and colours. The
+  game goes on after every try, so you can keep playing for a better score and leave when you are
+  done.
 - Two seconds after a leak the mode resets the wave, and the next try waits for **Start wave**. Each
   try gives your orders again, each at the time you gave it, to the attacker that came in the
   same place. **Reset wave** ends a try at once without a score. **Forget my orders** clears them,
-  and **Load my best orders** brings back the orders of your best score this game.
+  and **Load my best orders** brings back the orders of your best score.
+- Your best score and its orders stay from one game to the next, until the game sends a new
+  weekly challenge. Then the best starts again from 0.
 - After each try the chat names the leak, the score, the units you ordered and your deviation.
   Deviation counts the seconds a unit was yours, each weighted by how far your orders strayed from
   what its own AI would have done then: 0 for the same target or direction, 1 for another target,

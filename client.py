@@ -1,11 +1,25 @@
 """Client scope: the player's computer. The game's Objectives panel shows the scores and the
 run's buttons, as in the weekly challenge, and a right click orders the selected attackers, so it
 pings nothing while the run plays."""
-from proleak import assets, camera, chat, data, errors, game, log, modes, on, ui, world
+from proleak import (
+    assets,
+    camera,
+    chat,
+    data,
+    errors,
+    game,
+    log,
+    modes,
+    on,
+    store,
+    ui,
+    world,
+)
 from proleak import input as keys
 
-from .plan import PLAYER
+from .plan import PLAYER, challenge_of, kept_best
 from .score import (
+    BLUE,
     IMAGES,
     attackers,
     covers_spawn,
@@ -20,13 +34,14 @@ HEADER = "Weekly Revenge"
 # How far around the wave's spawn the cave over it and the ivy at its mouth are looked for, in map
 # units: the lane's own stand within 4.5 of it, the next lane's some 20 away.
 CAVE_RADIUS = 4.5
-# The weekly challenge's colour for its welcome and its scores in the chat.
-CHAT_COLOR = "#60cbdd"
 RESULT_SECONDS = 20
 HINT = ("Score is based off of how much of the wave still walks when it leaks (0-100%, the mercenaries "
         "count on top). If the winner's build holds, the score is 0.")
 
 state = {"winner": None, "playing": False}
+# The player's best score at the weekly challenge and its orders, kept across games until the next
+# challenge: {"challenge", "score", "orders"}.
+bests = store.table("best")
 
 
 def on_load(ctx):
@@ -64,11 +79,12 @@ def started(ev):
     ui.hide_hud("ready_button", "fighter_buttons")
     clear_cave(PLAYER)
     modes.tell("winner", {"build": build, "goal": score_of(winner.get("leakPercent", 0)),
-                          "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", []))})
+                          "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", [])),
+                          "best": kept_best(bests.get("this_week"), challenge_of(winner))})
     # The lane seen the other way round, the spawn at the bottom of the screen: the game's own
     # inverted camera, its panning turned with it.
     camera.invert()
-    chat.say(welcome(winner, wave.number), color=CHAT_COLOR)
+    chat.say(marked(welcome(winner, wave.number)), color=BLUE)
 
 
 @modes.told("state")
@@ -99,9 +115,22 @@ def scored(ev):
         return
     d = ev.data
     kind = verdict(d["score"], d["goal"], d["best"])
-    ui.toast(message(kind, d["score"], d["goal"], d["best"], state["winner"]["displayName"]),
+    ui.toast(marked(message(kind, d["score"], d["goal"], d["best"], state["winner"]["displayName"])),
              seconds=RESULT_SECONDS, image=IMAGES[kind])
-    chat.say(run_line(d["percent"], d["ordered"], d["deviation"]), color=CHAT_COLOR)
+    chat.say(run_line(d["percent"], d["ordered"], d["deviation"]), color=BLUE)
+
+
+@modes.told("best")
+def new_best(ev):
+    """A new best score: kept with its orders until the next weekly challenge."""
+    if state["playing"]:
+        bests.set("this_week", {"challenge": challenge_of(state["winner"]), "score": ev.data["score"],
+                                "orders": ev.data["orders"]})
+
+
+def marked(parts):
+    """A line's parts in the game's colour markup."""
+    return "".join(chat.colored(text, color) if color else text for text, color in parts)
 
 
 # A right-click orders the selected attackers: on one of the player's fighters, to attack it; on

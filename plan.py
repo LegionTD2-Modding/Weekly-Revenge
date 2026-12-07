@@ -32,7 +32,8 @@ class Plan:
         return list(self.orders)
 
     def load(self, orders):
-        self.orders = list(orders)
+        """`orders` as `copy` gave them, or as JSON gave them back (lists in place of tuples)."""
+        self.orders = [(at, attacker, order_from(order)) for at, attacker, order in orders]
 
     def ordered(self):
         """How many attackers the orders steer."""
@@ -53,3 +54,24 @@ def target_of(order, fighters):
     if kind != "attack":
         return None
     return next((unit for unit, key in fighters.items() if key == rest[0]), None)
+
+
+def order_from(order):
+    """An order as the plan keeps it, from its JSON form."""
+    kind, *rest = order
+    if kind == "attack":
+        return ("attack", tuple(rest[0]))
+    return ("move", float(rest[0]), float(rest[1]))
+
+
+def challenge_of(winner):
+    """A weekly challenge as the store knows it: its winner and the time of their game."""
+    return f"{winner.get('playFabId', '')}@{winner.get('timestamp', '')}"
+
+
+def kept_best(saved, challenge):
+    """The best score and orders the player saved, `{"score", "orders"}`, when they are this
+    challenge's; None when nothing is saved or it is another week's."""
+    if not isinstance(saved, dict) or saved.get("challenge") != challenge:
+        return None
+    return {"score": int(saved.get("score", 0)), "orders": saved.get("orders") or []}
