@@ -14,13 +14,16 @@ and you are the wave.
 - The chat welcomes you as the weekly challenge does: who won, when, and the score to beat. The
   game's Objectives panel, at the right of the screen, says what to do and how a try scores, and
   shows your best score, the winner's and the run's other buttons.
-- Press the game's **Ready** button. Their wave comes down the lane with the mercenaries they received, in slow
-  motion (a quarter of the game's speed) until all of it is on the lane and a second of game time
-  more, then at the game's speed.
+- Press the game's **Ready** button. Their wave comes down the lane, and the mercenaries they
+  received come from your barracks as the weekly challenge sends them. The game slows to a quarter
+  of its speed as the first attacker comes out and pauses once all of them are on the lane.
 - Left-click an attacker to select it (or drag over several). Right-click the ground to send the
-  selected attackers there, or right-click a fighter to attack it. An attacker follows your order
+  selected attackers there, or right-click a fighter to attack it. Orders given during the pause
+  wait until **Ready** resumes the game, then all play out. An attacker follows your order
   until it reaches the point or its target is dead, then its own AI takes it again. In this mode a
   right click orders and pings nothing (Alt and a click still pings).
+- A line on the ground runs from each selected attacker to where it goes: yellow to the unit its
+  own AI attacks, red to the fighter you ordered it to attack, green to the point you sent it to.
 - The score works as the weekly challenge's, seen from the other side. A leak (an attacker walking
   past the end of the lane, or the last fighter falling) scores the share of the wave's bounty
   still walking. The mercenaries count on top of the wave, so a score can pass 100. A wave the

@@ -1,5 +1,7 @@
-"""Server scope: the local server runs the mode. The winner's wave comes down the lane in slow
-motion and the player's orders steer it. A leak scores the share of the wave still walking, as
+"""Server scope: the local server runs the mode. The winner's wave comes down the lane with the
+mercenaries they received, hired at the barracks as the weekly challenge hires them. The game slows
+down from the first attacker and pauses once all are on the lane: the player's orders given then
+wait and play out as the game resumes. A leak scores the share of the wave still walking, as
 the weekly challenge scores a leak; 2 s later the wave is reset for another try, with the orders
 kept. A held wave scores 0. The game never ends: the player tries again for a better score."""
 from proleak import log, modes
@@ -16,9 +18,8 @@ LOCKED = ("town", "king_upgrades", "rerolls", "selling")
 LOCK_REASON = "The winner's build holds the lane"
 # How often an ordered unit's orders are weighed against its AI's.
 WEIGH_MS = 100
-# The wave comes at this speed, until it is all on the lane and SLOW_AFTER_MS of game time more.
+# The game runs at this speed from the first attacker until the last is on the lane.
 SLOW = 0.25
-SLOW_AFTER_MS = 1000
 # A leak is scored at once and the wave reset this long after, as in the weekly challenge.
 RESET_AFTER_LEAK_MS = 2000
 # A reset plays out the run's end this fast.
@@ -26,8 +27,11 @@ FAST = 8.0
 # After a wave ends the server makes the fighters again; the next run waits until they stand.
 FIGHTERS_BACK_MS = 3000
 
-# The winner's wave and mercenaries, as the wave of the player's lane.
+# The winner's attackers in the order they are known by (the wave's, then the mercenaries), the
+# wave's own units (the wave of the player's lane) and the mercenaries hired at each start.
 attacking = []
+wave_units = []
+hired = []
 plan = Plan()
 # phase: waiting (for a start), running, scored (a leak, the reset to come), resetting.
 run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}, "wave_ended": False}
@@ -53,6 +57,8 @@ def nothing_to_pick_or_buy(ev):
 def winner(ev):
     ev.game.load_build(ev.data["build"])
     attacking[:] = ev.data["attackers"]
+    hired[:] = ev.data.get("mercenaries", [])
+    wave_units[:] = attacking[:len(attacking) - len(hired)]
     plan.clear()
     best.update(score=0, orders=None, goal=int(ev.data["goal"]))
     kept = ev.data.get("best")
@@ -103,21 +109,31 @@ def ordered(ev):
 
 @modes.on("unit.spawned", lane=PLAYER)
 def spawned(ev):
-    """The wave of the player's lane is the winner's attack, each unit known by the place it came
-    in. With the first, the fighters are known by their build spots; once all are on the lane, the
-    slow motion lasts a second more."""
+    """The winner's attack, each unit known by the place it came in. With the first, the fighters
+    are known by their build spots and the game slows down. Once all are on the lane the game
+    pauses at its own speed: the orders the player gives then play out as it resumes."""
     if ev.type not in attacking:
         return
     if run["phase"] == "resetting":
         ev.unit.kill()
         return
+    game = ev.game
     if not run["units"]:
-        run["fighters"] = {u.id: fighter_key(u.type, u.x, u.z) for u in ev.game.units(owner=PLAYER) if u.is_fighter}
+        run["fighters"] = {u.id: fighter_key(u.type, u.x, u.z) for u in game.units(owner=PLAYER) if u.is_fighter}
+        game.speed = SLOW
     run["units"].append(ev.unit.id)
     if len(run["units"]) == len(attacking):
-        game = ev.game
-        game.after(SLOW_AFTER_MS, lambda: full_speed(game))
-        log.info(f"REVENGE {len(attacking)} attackers on the lane")
+        game.speed = None
+        tell_state(game, "paused")
+        game.pause()
+        # A paused game runs no timer: this one comes as the player resumes.
+        game.after(1, lambda: resumed(game))
+        log.info(f"REVENGE {len(attacking)} attackers on the lane, paused")
+
+
+def resumed(game):
+    if run["phase"] == "running":
+        tell_state(game)
 
 
 @modes.on("wave.leaked", lane=PLAYER)
@@ -152,21 +168,20 @@ def back_soon(game):
 
 
 def begin(game):
-    """A run: the wave comes now, slowly, and the kept orders are given again at their times."""
+    """A run: the winner's mercenaries are hired, the wave comes now, and the kept orders are given
+    again at their times."""
     run.update(phase="running", began=game.tick, units=[], fighters={}, wave_ended=False)
     orders.clear()
     strayed["total"] = 0.0
-    game.speed = SLOW
+    game.speed = None
+    player = game.player(PLAYER)
+    for merc in hired:
+        player.hire(merc)
     game.start_wave()
     for at, attacker, order in plan.replay():
         game.after(max(at, 1), lambda a=attacker, o=order: give(game, a, o))
     tell_state(game)
     log.info(f"REVENGE run begins, {len(plan)} orders kept")
-
-
-def full_speed(game):
-    if run["phase"] == "running":
-        game.speed = None
 
 
 def scored(game, percent):
@@ -184,7 +199,8 @@ def scored(game, percent):
 
 
 def reset(game):
-    """The run ends at once: the attackers still walking fall, and the wave waits for a start."""
+    """The run ends at once: the attackers still walking fall, with what they made (a Sludge's
+    blobs), and the wave waits for a start."""
     if run["phase"] not in ("running", "scored"):
         return
     run["phase"] = "resetting"
@@ -193,6 +209,9 @@ def reset(game):
         unit = game.unit(unit_id)
         if unit is not None:
             unit.controlled = False
+            unit.kill()
+    for unit in game.units(lane=PLAYER):
+        if unit.owner != PLAYER and not unit.is_fighter and "king" not in unit.type:
             unit.kill()
     orders.clear()
     tell_state(game)
@@ -207,9 +226,10 @@ def waiting(game):
         tell_state(game)
 
 
-def tell_state(game):
-    """The client's panel follows the run: its phase, the orders kept, and whether a best's are."""
-    game.tell(PLAYER, "state", {"phase": run["phase"], "kept": len(plan), "best": best["score"],
+def tell_state(game, phase=None):
+    """The client's panel follows the run: its phase (or "paused", a running one the game holds),
+    the orders kept, and whether a best's are."""
+    game.tell(PLAYER, "state", {"phase": phase or run["phase"], "kept": len(plan), "best": best["score"],
                                 "best_orders": best["orders"] is not None and best["orders"] != plan.orders})
 
 
@@ -260,6 +280,7 @@ def command(game, unit, order):
     else:
         unit.order_attack(game.unit(order[1]))
     orders[unit.id] = order
+    game.tell(PLAYER, "aim", {"unit": unit.id, "order": list(order)})
     if weighing["timer"] is None:
         weighing["timer"] = game.every(WEIGH_MS, lambda: weigh(game))
 
@@ -269,6 +290,7 @@ def order_finished(ev):
     """Nothing left to do: its own AI takes the unit again until the next order."""
     if orders.pop(ev.unit.id, None) is not None:
         ev.unit.controlled = False
+        ev.game.tell(PLAYER, "aim", {"unit": ev.unit.id, "order": None})
 
 
 def weigh(game):

@@ -13,7 +13,7 @@ from proleak import modes
 # Importing the two scopes registers their handlers.
 from . import client, server
 from .plan import PLAYER
-from .server import WAIT_SECONDS, attacking
+from .server import WAIT_SECONDS, wave_units
 
 __all__ = ["client", "server"]
 
@@ -26,9 +26,10 @@ def setup(game):
     # The player attacks: the game's leak banners, pings and king's danger music are not theirs.
     for system in (game.economy, game.building, game.spells, game.mercenaries, game.bots, game.gates, game.notices):
         system.enabled = False
-    # The waves stay: the winner's towers become fighters as a fight starts, and the attackers
-    # walk as a wave. The wave waits for the player, and comes again for each try.
-    game.waves.units = lambda wave, lane: list(attacking) if lane == PLAYER else []
+    # The waves stay: the winner's towers become fighters as a fight starts, and the winner's wave
+    # walks as the wave (their mercenaries come as hired). The wave waits for the player, and comes
+    # again for each try.
+    game.waves.units = lambda wave, lane: list(wave_units) if lane == PLAYER else []
     game.waves.build_seconds = lambda wave, seconds: WAIT_SECONDS
     game.waves.next_wave = lambda cleared, following: cleared
 

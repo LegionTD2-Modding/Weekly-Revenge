@@ -1,8 +1,10 @@
-"""Client scope: the player's computer. The game's Ready button starts a try, the game's
-Objectives panel shows what to do, the scores and the run's other buttons, as in the weekly
-challenge, and a right click orders the selected attackers, so it pings nothing while the run
-plays."""
+"""Client scope: the player's computer. The game's Ready button starts a try and resumes it once
+the attackers are all on the lane, the game's Objectives panel shows what to do, the scores and the
+run's other buttons, as in the weekly challenge, and a right click orders the selected attackers,
+so it pings nothing while the run plays. A line on the ground runs from each selected attacker to
+where it goes."""
 from proleak import (
+    actions,
     assets,
     camera,
     chat,
@@ -13,6 +15,7 @@ from proleak import (
     modes,
     on,
     store,
+    timers,
     ui,
     world,
 )
@@ -39,8 +42,19 @@ HEADER = "Weekly Revenge"
 CAVE_RADIUS = 4.5
 RESULT_SECONDS = 20
 READY_TEXT = "Press Ready to send the wave."
+RESUME_TEXT = "Give your orders, then press Ready to play them."
+# How often the lines from the selected attackers are laid again, in seconds, and their colours:
+# to the unit an attacker's own AI attacks, to the fighter it was ordered to attack, to the point
+# it was sent to.
+AIM_SECONDS = 0.1
+AIM_COLORS = {"target": "#ffcc00", "attack": "#ff4040", "move": "#40ff60"}
 
-state = {"winner": None, "playing": False}
+state = {"winner": None, "playing": False, "phase": None}
+# Each ordered attacker's order as the server last gave it, or as the player gave it while the game
+# is paused (the server hears it as the game resumes): ("attack", unit) or ("move", x, z).
+aims = {}
+# The lines laid on the ground, by attacker: (its end, the line).
+lines = {}
 # The player's best score at the weekly challenge and its orders, kept across games until the next
 # challenge: {"challenge", "score", "orders"}.
 bests = store.table("best")
@@ -79,8 +93,9 @@ def started(ev):
         return
     state.update(winner=winner, playing=True)
     # The server waits for the winner, so it goes first.
+    mercenaries = winner.get("mercenariesReceived", [])
     modes.tell("winner", {"build": build, "goal": score_of(winner.get("leakPercent", 0)),
-                          "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", [])),
+                          "attackers": attackers(wave.unit.id, wave.count, mercenaries), "mercenaries": list(mercenaries),
                           "best": kept_best(bests.get("this_week"), challenge_of(winner))})
     ui.hide_hud("ready_button", "fighter_buttons")
     chat.say(marked(welcome(winner, wave.number)), color=BLUE)
@@ -106,15 +121,23 @@ def run_state(ev):
     winner = state["winner"]
     items = panel(winner["displayName"], score_of(winner.get("leakPercent", 0)), ev.data["best"])
     phase = ev.data["phase"]
+    state["phase"] = phase
     waiting = phase == "waiting"
-    ui.ready_button((lambda: pressed("start")) if waiting else None, text=READY_TEXT)
-    ui.hide_hud(*(("fighter_buttons",) if waiting else ("ready_button", "fighter_buttons")))
+    paused = phase == "paused"
+    if waiting:
+        aims.clear()
+        ui.ready_button(lambda: pressed("start"), text=READY_TEXT)
+    elif paused:
+        ui.ready_button(actions.toggle_pause, text=RESUME_TEXT)
+    else:
+        ui.ready_button(None)
+    ui.hide_hud(*(("fighter_buttons",) if waiting or paused else ("ready_button", "fighter_buttons")))
     if waiting:
         if ev.data["best_orders"]:
             items.append(("Load my best orders", lambda: pressed("load_best")))
         if ev.data["kept"]:
             items.append(("Forget my orders", lambda: pressed("forget")))
-    elif phase == "running":
+    elif phase in ("running", "paused"):
         items.append(("Reset wave", lambda: pressed("reset")))
     ui.objectives(items)
 
@@ -151,6 +174,8 @@ def attack(ev):
     chosen = selected_attackers()
     if state["playing"] and chosen and ev.unit.is_mine:
         modes.tell("attack", {"units": chosen, "target": ev.unit.id})
+        if state["phase"] == "paused":
+            aims.update((unit, ("attack", ev.unit.id)) for unit in chosen)
 
 
 @keys.click(button=1, on="ground")
@@ -158,6 +183,38 @@ def move(ev):
     chosen = selected_attackers()
     if state["playing"] and chosen:
         modes.tell("move", {"units": chosen, "x": ev.world_x, "z": ev.world_z})
+        if state["phase"] == "paused":
+            aims.update((unit, ("move", ev.world_x, ev.world_z)) for unit in chosen)
+
+
+@modes.told("aim")
+def aimed(ev):
+    """The server gave an attacker an order, or the attacker finished it."""
+    order = ev.data["order"]
+    if order is None:
+        aims.pop(ev.data["unit"], None)
+    else:
+        aims[ev.data["unit"]] = tuple(order)
+
+
+@timers.every(AIM_SECONDS)
+def aim_lines():
+    """A line from each selected attacker to where it goes: its order's fighter or point, else the
+    unit its own AI attacks."""
+    chosen = set(selected_attackers()) if state["playing"] and state["phase"] in ("running", "paused") else set()
+    for unit in [u for u in lines if u not in chosen]:
+        lines.pop(unit)[1].remove()
+    for unit in chosen:
+        order = aims.get(unit)
+        if order is None:
+            kind, end = "target", "target"
+        elif order[0] == "attack":
+            kind, end = "attack", int(order[1])
+        else:
+            kind, end = "move", (float(order[1]), float(order[2]))
+        # A line follows its ends: it is laid again only when the end changes.
+        if unit not in lines or lines[unit][0] != end:
+            lines[unit] = (end, ui.ground_line(f"aim{unit}", unit, end, color=AIM_COLORS[kind]))
 
 
 def selected_attackers():
@@ -182,6 +239,10 @@ def clear_cave(slot):
 def finish():
     """The game is over: the panel goes, and the bottom bar and right clicks are the game's again."""
     state["playing"] = False
+    aims.clear()
+    for _, line in lines.values():
+        line.remove()
+    lines.clear()
     ui.objectives([])
     ui.ready_button(None)
     ui.hide_hud()
