@@ -12,9 +12,9 @@ and you are the wave.
   no upgrades, and the workers, King upgrades, rerolls and selling are greyed out. The cave over
   the spawn and the ivy over its mouth are cleared away so the attackers show as they come out.
 - The chat welcomes you as the weekly challenge does: who won, when, and the score to beat. The
-  game's Objectives panel, at the right of the screen, shows how the score works, your best score
-  and the winner's, and the buttons of the run (the game's Ready button is hidden).
-- Press **Start wave**. Their wave comes down the lane with the mercenaries they received, in slow
+  game's Objectives panel, at the right of the screen, says what to do and how a try scores, and
+  shows your best score, the winner's and the run's other buttons.
+- Press the game's **Ready** button. Their wave comes down the lane with the mercenaries they received, in slow
   motion (a quarter of the game's speed) until all of it is on the lane and a second of game time
   more, then at the game's speed.
 - Left-click an attacker to select it (or drag over several). Right-click the ground to send the
@@ -28,7 +28,7 @@ and you are the wave.
   message says whether your score beats theirs, in the weekly challenge's words and colours. The
   game goes on after every try, so you can keep playing for a better score and leave when you are
   done.
-- Two seconds after a leak the mode resets the wave, and the next try waits for **Start wave**. Each
+- Two seconds after a leak the mode resets the wave, and the next try waits for **Ready**. Each
   try gives your orders again, each at the time you gave it, to the attacker that came in the
   same place. **Reset wave** ends a try at once without a score. **Forget my orders** clears them,
   and **Load my best orders** brings back the orders of your best score.

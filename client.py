@@ -1,6 +1,7 @@
-"""Client scope: the player's computer. The game's Objectives panel shows the scores and the
-run's buttons, as in the weekly challenge, and a right click orders the selected attackers, so it
-pings nothing while the run plays."""
+"""Client scope: the player's computer. The game's Ready button starts a try, the game's
+Objectives panel shows what to do, the scores and the run's other buttons, as in the weekly
+challenge, and a right click orders the selected attackers, so it pings nothing while the run
+plays."""
 from proleak import (
     assets,
     camera,
@@ -24,6 +25,8 @@ from .score import (
     attackers,
     covers_spawn,
     message,
+    outermost,
+    panel,
     run_line,
     score_of,
     verdict,
@@ -35,8 +38,7 @@ HEADER = "Weekly Revenge"
 # units: the lane's own stand within 4.5 of it, the next lane's some 20 away.
 CAVE_RADIUS = 4.5
 RESULT_SECONDS = 20
-HINT = ("Score is based off of how much of the wave still walks when it leaks (0-100%, the mercenaries "
-        "count on top). If the winner's build holds, the score is 0.")
+READY_TEXT = "Press Ready to send the wave."
 
 state = {"winner": None, "playing": False}
 # The player's best score at the weekly challenge and its orders, kept across games until the next
@@ -76,29 +78,38 @@ def started(ev):
     if wave is None or wave.unit is None:
         return
     state.update(winner=winner, playing=True)
-    ui.hide_hud("ready_button", "fighter_buttons")
-    clear_cave(PLAYER)
+    # The server waits for the winner, so it goes first.
     modes.tell("winner", {"build": build, "goal": score_of(winner.get("leakPercent", 0)),
                           "attackers": attackers(wave.unit.id, wave.count, winner.get("mercenariesReceived", [])),
                           "best": kept_best(bests.get("this_week"), challenge_of(winner))})
-    # The lane seen the other way round, the spawn at the bottom of the screen: the game's own
-    # inverted camera, its panning turned with it.
-    camera.invert()
+    ui.hide_hud("ready_button", "fighter_buttons")
     chat.say(marked(welcome(winner, wave.number)), color=BLUE)
+
+
+@on("game.started")
+def dress_lane(ev):
+    """The lane seen the other way round, the spawn at the bottom of the screen (the game's own
+    inverted camera, its panning turned with it), and the cave over the spawn cleared. It runs on
+    its own, so its cost never holds the start back."""
+    if not modes.playing("revenge"):
+        return
+    camera.invert()
+    clear_cave(PLAYER)
 
 
 @modes.told("state")
 def run_state(ev):
-    """The panel as the weekly challenge's: the hint, the player's best, the winner's score, and
-    the buttons the run's phase allows."""
+    """The panel as the weekly challenge's: what to do, the player's best, the winner's score, and
+    the buttons the run's phase allows. A try waits on the game's Ready button."""
     if not state["playing"]:
         return
     winner = state["winner"]
-    goal = score_of(winner.get("leakPercent", 0))
-    items = [HINT, f"Your Best Score: {ev.data['best']}", f"{winner['displayName']}'s Score: {goal}"]
+    items = panel(winner["displayName"], score_of(winner.get("leakPercent", 0)), ev.data["best"])
     phase = ev.data["phase"]
-    if phase == "waiting":
-        items.append(("Start wave", lambda: pressed("start")))
+    waiting = phase == "waiting"
+    ui.ready_button((lambda: pressed("start")) if waiting else None, text=READY_TEXT)
+    ui.hide_hud(*(("fighter_buttons",) if waiting else ("ready_button", "fighter_buttons")))
+    if waiting:
         if ev.data["best_orders"]:
             items.append(("Load my best orders", lambda: pressed("load_best")))
         if ev.data["kept"]:
@@ -114,10 +125,10 @@ def scored(ev):
     if not state["playing"]:
         return
     d = ev.data
+    chat.say(run_line(d["percent"], d["ordered"], d["deviation"]), color=BLUE)
     kind = verdict(d["score"], d["goal"], d["best"])
     ui.toast(marked(message(kind, d["score"], d["goal"], d["best"], state["winner"]["displayName"])),
              seconds=RESULT_SECONDS, image=IMAGES[kind])
-    chat.say(run_line(d["percent"], d["ordered"], d["deviation"]), color=BLUE)
 
 
 @modes.told("best")
@@ -160,10 +171,11 @@ def clear_cave(slot):
     spawn = world.region(f"Spawn{slot}")
     if spawn is None or spawn.centre is None:
         return
-    cave = [d for d in assets.doodads(near=spawn.centre, radius=CAVE_RADIUS) if covers_spawn(d.path)]
-    for doodad in cave:
-        doodad.hide()
-    log.info(f"REVENGE cave over the spawn: hid {sorted(d.path for d in cave)}")
+    cave = {d.path: d for d in assets.doodads(near=spawn.centre, radius=CAVE_RADIUS) if covers_spawn(d.path)}
+    hidden = outermost(sorted(cave))
+    for path in hidden:
+        cave[path].hide()
+    log.info(f"REVENGE cave over the spawn: hid {hidden}")
 
 
 @game.on_end
@@ -171,5 +183,6 @@ def finish():
     """The game is over: the panel goes, and the bottom bar and right clicks are the game's again."""
     state["playing"] = False
     ui.objectives([])
+    ui.ready_button(None)
     ui.hide_hud()
     ui.right_click_pings(True)

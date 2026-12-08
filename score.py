@@ -123,3 +123,19 @@ def covers_spawn(path):
     which hide the wave as it comes."""
     low = path.lower()
     return any(word in low for word in COVER_WORDS)
+
+
+def outermost(paths):
+    """The paths with none of the others above them: hiding a doodad hides what it holds."""
+    kept = set(paths)
+    return [p for p in paths if not any(p.startswith(other + "/") for other in kept if other != p)]
+
+
+def panel(winner, goal, best):
+    """The Objectives panel's lines: what to do, how a try scores, and the two scores in the weekly
+    challenge's words."""
+    return [f"Lead the wave {winner} faced through their build. Leak more than their {goal}% to beat them.",
+            ("Select attackers, then right-click a fighter to attack it or the ground to walk there. "
+             "Each try gives your orders again."),
+            "A leak scores the share of the wave still walking, the mercenaries on top. A held wave scores 0.",
+            f"Your Best Score: {best}", f"{winner}'s Score: {goal}"]
