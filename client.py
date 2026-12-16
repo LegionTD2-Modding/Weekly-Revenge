@@ -49,9 +49,8 @@ RESUME_TEXT = "Give your orders, then press Ready to play them."
 AIM_SECONDS = 0.1
 AIM_COLORS = {"target": "#ffcc00", "attack": "#ff4040", "move": "#40ff60"}
 # The HUD parts hidden through a run: the fighter buttons, and the sends' icons over the cave (they
-# face the game's own camera, upside down from the run's). A ProLeak too old for the icons' part
-# keeps them.
-HIDDEN = ("fighter_buttons",) + tuple(p for p in ("lane_mercenaries",) if p in ui.HUD_PARTS)
+# face the game's own camera, upside down from the run's).
+HIDDEN = ("fighter_buttons", "lane_mercenaries")
 
 state = {"winner": None, "playing": False, "phase": None}
 # Each ordered attacker's order as the server last gave it, or as the player gave it while the game
