@@ -3,11 +3,27 @@ player reads, apart so they can be tested without the game."""
 import datetime
 import math
 
+MIMIC = "mimic_unit_id"
+
 
 def attackers(wave_unit, wave_count, mercenaries):
     """The unit types that attack, in the order they come: the wave's, then the mercenaries the
-    winner received."""
-    return [wave_unit] * wave_count + list(mercenaries)
+    winner received as they walk (`arrivals`)."""
+    return [wave_unit] * wave_count + arrivals(mercenaries)
+
+
+def arrivals(mercenaries):
+    """The mercenaries hired, as they come down the lane. A Mimic hired while another waits
+    unmerged merges into it, as the barracks merges them: two make one Giga Mimic."""
+    walking = []
+    waiting = False
+    for merc in mercenaries:
+        if merc == MIMIC and waiting:
+            waiting = False
+            continue
+        waiting = waiting or merc == MIMIC
+        walking.append(merc)
+    return walking
 
 
 def score_of(leak_percent):

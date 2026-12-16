@@ -7,7 +7,7 @@ kept. A held wave scores 0. The game never ends: the player tries again for a be
 from proleak import log, modes
 
 from .plan import PLAYER, Plan, fighter_key, target_of
-from .score import deviation, score_of
+from .score import arrivals, deviation, score_of
 
 # The build phase waits for the player's start.
 WAIT_SECONDS = 3600
@@ -58,7 +58,7 @@ def winner(ev):
     ev.game.load_build(ev.data["build"])
     attacking[:] = ev.data["attackers"]
     hired[:] = ev.data.get("mercenaries", [])
-    wave_units[:] = attacking[:len(attacking) - len(hired)]
+    wave_units[:] = attacking[:len(attacking) - len(arrivals(hired))]
     plan.clear()
     best.update(score=0, orders=None, goal=int(ev.data["goal"]))
     kept = ev.data.get("best")

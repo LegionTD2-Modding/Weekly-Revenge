@@ -48,6 +48,10 @@ RESUME_TEXT = "Give your orders, then press Ready to play them."
 # it was sent to.
 AIM_SECONDS = 0.1
 AIM_COLORS = {"target": "#ffcc00", "attack": "#ff4040", "move": "#40ff60"}
+# The HUD parts hidden through a run: the fighter buttons, and the sends' icons over the cave (they
+# face the game's own camera, upside down from the run's). A ProLeak too old for the icons' part
+# keeps them.
+HIDDEN = ("fighter_buttons",) + tuple(p for p in ("lane_mercenaries",) if p in ui.HUD_PARTS)
 
 state = {"winner": None, "playing": False, "phase": None}
 # Each ordered attacker's order as the server last gave it, or as the player gave it while the game
@@ -97,7 +101,7 @@ def started(ev):
     modes.tell("winner", {"build": build, "goal": score_of(winner.get("leakPercent", 0)),
                           "attackers": attackers(wave.unit.id, wave.count, mercenaries), "mercenaries": list(mercenaries),
                           "best": kept_best(bests.get("this_week"), challenge_of(winner))})
-    ui.hide_hud("ready_button", "fighter_buttons")
+    ui.hide_hud("ready_button", *HIDDEN)
     chat.say(marked(welcome(winner, wave.number)), color=BLUE)
 
 
@@ -131,7 +135,7 @@ def run_state(ev):
         ui.ready_button(actions.toggle_pause, text=RESUME_TEXT)
     else:
         ui.ready_button(None)
-    ui.hide_hud(*(("fighter_buttons",) if waiting or paused else ("ready_button", "fighter_buttons")))
+    ui.hide_hud(*(HIDDEN if waiting or paused else ("ready_button",) + HIDDEN))
     if waiting:
         if ev.data["best_orders"]:
             items.append(("Load my best orders", lambda: pressed("load_best")))
