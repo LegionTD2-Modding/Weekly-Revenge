@@ -12,17 +12,21 @@ from proleak import modes
 
 # Importing the two scopes registers their handlers.
 from . import client, server
-from .plan import PLAYER
+from .plan import PLAYER, seat_lanes
 from .server import WAIT_SECONDS, wave_units
 
 __all__ = ["client", "server"]
 
 
+def seat(lobby):
+    lanes = seat_lanes(lobby.players, lobby.bots)
+    return lanes if lanes is not None else modes.refuse("Weekly Revenge is for one player.")
+
+
 @modes.mode("revenge", title="Weekly Revenge", subtitle="Control the wave to leak last week's winner.",
             tooltip="Last week's winning build holds the lane. Send their wave at it, order the attackers and leak more than they let through.",
-            map="legiontd2_2v2", hue=330)
+            map="legiontd2_2v2", hue=330, seat=seat)
 def setup(game):
-    game.lanes[PLAYER].human()
     # The player attacks: the game's leak banners, pings and king's danger music are not theirs.
     for system in (game.economy, game.building, game.spells, game.mercenaries, game.bots, game.gates, game.notices):
         system.enabled = False

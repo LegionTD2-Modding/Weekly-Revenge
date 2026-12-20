@@ -6,6 +6,11 @@ the first unit of the wave) and its target by the fighter's type and build spot.
 PLAYER = 1
 
 
+def seat_lanes(players, bots):
+    """The player on the attacked lane, or None unless the lobby is one player and no bot."""
+    return {PLAYER: players[0]} if len(players) == 1 and not bots else None
+
+
 def fighter_key(unit_type, x, z):
     """A fighter as the next run knows it again: its type and its build spot, to the half square."""
     return (unit_type, round(x * 2) / 2, round(z * 2) / 2)

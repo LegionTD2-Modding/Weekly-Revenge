@@ -1,44 +1,39 @@
 # Weekly Revenge
 
-A game mode for [ProLeak](https://github.com/LegionTD2-Modding/ProLeak)'s local server: last
-week's weekly challenge winner held their wave with their build. Here their build holds your lane,
-and you are the wave.
+What if you could control the wave instead of defending against it? In this [ProLeak](https://github.com/LegionTD2-Modding/ProLeak) game mode, you take control of the attackers and try to defeat last week's weekly challenge winner using the same wave and mercenaries they faced.
 
-- Open the game's weekly challenge screen and press **Weekly Revenge: beat last week's winner**,
-  or, once the screen has been opened, start **Weekly Revenge** from the Solo & Co-op cards.
-- The game plays on the 2v2 map. The winner's towers stand on your lane as they placed them, with
-  their stacks. The camera is turned round, the spawn at the bottom, and you build nothing: the
-  game picks your legion without its legion window, the bottom bar shows no fighters to build and
-  no upgrades, and the workers, King upgrades, rerolls and selling are greyed out. The cave over
-  the spawn and the ivy over its mouth are cleared away so the attackers show as they come out.
-- The chat welcomes you as the weekly challenge does: who won, when, and the score to beat. The
-  game's Objectives panel, at the right of the screen, says what to do and how a try scores, and
-  shows your best score, the winner's and the run's other buttons.
-- Press the game's **Ready** button. Their wave comes down the lane, and the mercenaries they
-  received come from your barracks as the weekly challenge sends them. The game slows to a quarter
-  of its speed as the first attacker comes out and pauses once all of them are on the lane.
-- Left-click an attacker to select it (or drag over several). Right-click the ground to send the
-  selected attackers there, or right-click a fighter to attack it. Orders given during the pause
-  wait until **Ready** resumes the game, then all play out. An attacker follows your order
-  until it reaches the point or its target is dead, then its own AI takes it again. In this mode a
-  right click orders and pings nothing (Alt and a click still pings).
-- A line on the ground runs from each selected attacker to where it goes: yellow to the unit its
-  own AI attacks, red to the fighter you ordered it to attack, green to the point you sent it to.
-- The score works as the weekly challenge's, seen from the other side. A leak (an attacker walking
-  past the end of the lane, or the last fighter falling) scores the share of the wave's bounty
-  still walking. The mercenaries count on top of the wave, so a score can pass 100. A wave the
-  build holds scores 0. The winner's score is the share their build let through. After each try a
-  message says whether your score beats theirs, in the weekly challenge's words and colours. The
-  game goes on after every try, so you can keep playing for a better score and leave when you are
-  done.
-- Two seconds after a leak the mode resets the wave, and the next try waits for **Ready**. Each
-  try gives your orders again, each at the time you gave it, to the attacker that came in the
-  same place. **Reset wave** ends a try at once without a score. **Forget my orders** clears them,
-  and **Load my best orders** brings back the orders of your best score.
-- Your best score and its orders stay from one game to the next, until the game sends a new
-  weekly challenge. Then the best starts again from 0.
-- After each try the chat names the leak, the score, the units you ordered and your deviation.
-  Deviation counts the seconds a unit was yours, each weighted by how far your orders strayed from
-  what its own AI would have done then: 0 for the same target or direction, 1 for another target,
-  standing still or the opposite direction. The game's own leak banners and pings stay off: you
-  are the attacker.
+## How to play
+
+- Open the weekly challenge screen and select **Weekly Revenge: beat last week's winner**. Once you have opened that screen, you can also launch the mode from the Solo & Co-op cards.
+- The game takes place on the 2v2 map, with the winner's original build and stacks on your lane. The camera faces the opposite direction so you can watch the attackers enter from the bottom. You cannot build fighters, buy workers, upgrade the king, reroll or sell units.
+- The chat introduces the challenge and its winner. The Objectives panel explains the rules and displays the score to beat, your personal best and the available controls.
+- Press **Ready** to spawn the wave and its mercenaries. The game slows to quarter speed when the first attacker appears, then pauses when all attackers are on the lane. This gives you time to plan your attack.
+
+## Controlling attackers
+
+- Click an attacker to select it, or drag to select several.
+- Right-click the ground to move selected attackers, or right-click a fighter to attack it. Use Alt + click to ping instead.
+- Orders given while paused are carried out when you press **Ready** again. Once an attacker reaches its destination or kills its target, it returns to its normal behaviour.
+- Coloured lines show where selected attackers are going: yellow for their own chosen target, red for a fighter you told them to attack and green for a location you chose.
+
+## Scoring
+
+Your goal is to make the winner's build leak as much as possible. A leak occurs when an attacker reaches the end of the lane or the last defender dies.
+
+Your score is based on the percentage of the wave's bounty that survives. Mercenaries count in addition to the wave, so scores can exceed 100. If the defenders clear the wave, you score 0.
+
+After each attempt, the game tells you whether you beat the winner's original leak score. You can keep trying as often as you like.
+
+## Improving your attack
+
+Two seconds after a leak, the wave resets and waits for you to press **Ready**. Your previous orders are automatically repeated on the corresponding attackers at the same times, so you can gradually improve your strategy.
+
+- **Reset wave** ends the current attempt without recording a score.
+- **Forget my orders** clears your recorded orders.
+- **Load my best orders** restores the orders from your best attempt.
+
+Your best score and orders are saved between games and reset when a new weekly challenge becomes available.
+
+After each attempt, the chat reports the leak, score, units you controlled and your deviation. Deviation measures how long and how much your orders differed from the attackers' normal behaviour. Following their usual target or direction adds nothing, while choosing another target, stopping or moving in the opposite direction adds one point per second of control.
+
+The usual leak notifications and automatic pings are disabled because you are playing as the attacker.
