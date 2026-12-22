@@ -13,7 +13,7 @@ from proleak import modes
 # Importing the two scopes registers their handlers.
 from . import client, server
 from .plan import PLAYER, seat_lanes
-from .server import WAIT_SECONDS, wave_units
+from .server import wave_units
 
 __all__ = ["client", "server"]
 
@@ -34,8 +34,7 @@ def setup(game):
     # walks as the wave (their mercenaries come as hired). The wave waits for the player, and comes
     # again for each try.
     game.waves.units = lambda wave, lane: list(wave_units) if lane == PLAYER else []
-    game.waves.build_seconds = lambda wave, seconds: WAIT_SECONDS
-    game.waves.next_wave = lambda cleared, following: cleared
+    game.waves.manual = True
 
 
 def on_load(ctx):

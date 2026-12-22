@@ -9,8 +9,6 @@ from proleak import log, modes
 from .plan import PLAYER, Plan, fighter_key, target_of
 from .score import arrivals, deviation, score_of
 
-# The build phase waits for the player's start.
-WAIT_SECONDS = 3600
 # The legion the player is given: they build nothing, so the game's legion window does not ask.
 LEGION = "element_builder_unit_id"
 # The controls of the bottom bar closed to the player, past building and the barracks.
@@ -24,8 +22,6 @@ SLOW = 0.25
 RESET_AFTER_LEAK_MS = 2000
 # A reset plays out the run's end this fast.
 FAST = 8.0
-# After a wave ends the server makes the fighters again; the next run waits until they stand.
-FIGHTERS_BACK_MS = 3000
 
 # The winner's attackers in the order they are known by (the wave's, then the mercenaries), the
 # wave's own units (the wave of the player's lane) and the mercenaries hired at each start.
@@ -34,7 +30,7 @@ wave_units = []
 hired = []
 plan = Plan()
 # phase: waiting (for a start), running, scored (a leak, the reset to come), resetting.
-run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}, "wave_ended": False}
+run = {"phase": "waiting", "began": 0, "units": [], "fighters": {}}
 # The player's best score at this challenge and the orders that made it (the client keeps them
 # between games); the goal to beat.
 best = {"score": 0, "orders": None, "goal": 0}
@@ -119,7 +115,7 @@ def spawned(ev):
         return
     game = ev.game
     if not run["units"]:
-        run["fighters"] = {u.id: fighter_key(u.type, u.x, u.z) for u in game.units(owner=PLAYER) if u.is_fighter}
+        run["fighters"] = {u.id: fighter_key(u.type, *u.home) for u in game.units(owner=PLAYER) if u.is_fighter and u.home}
         game.speed = SLOW
     run["units"].append(ev.unit.id)
     if len(run["units"]) == len(attacking):
@@ -151,26 +147,21 @@ def held(ev):
     if run["phase"] == "running":
         scored(ev.game, 0.0)
         run["phase"] = "resetting"
-        if run["wave_ended"]:
-            back_soon(ev.game)
 
 
-@modes.on("wave.ended")
-def wave_over(ev):
-    run["wave_ended"] = True
+@modes.on("lane.reset", lane=PLAYER)
+def fighters_back(ev):
+    """The wave is over and the fighters stand again: the next run may start."""
     if run["phase"] == "resetting":
-        back_soon(ev.game)
-
-
-def back_soon(game):
-    """The fighters stand again a moment after a wave ends: then the next run may start."""
-    game.after(FIGHTERS_BACK_MS, lambda: waiting(game))
+        run["phase"] = "waiting"
+        ev.game.speed = None
+        tell_state(ev.game)
 
 
 def begin(game):
     """A run: the winner's mercenaries are hired, the wave comes now, and the kept orders are given
     again at their times."""
-    run.update(phase="running", began=game.tick, units=[], fighters={}, wave_ended=False)
+    run.update(phase="running", began=game.tick, units=[], fighters={})
     orders.clear()
     strayed["total"] = 0.0
     game.speed = None
@@ -199,31 +190,15 @@ def scored(game, percent):
 
 
 def reset(game):
-    """The run ends at once: the attackers still walking fall, with what they made (a Sludge's
+    """The run ends at once: the attackers still walking leave, with what they made (a Sludge's
     blobs), and the wave waits for a start."""
     if run["phase"] not in ("running", "scored"):
         return
     run["phase"] = "resetting"
     game.speed = FAST
-    for unit_id in run["units"]:
-        unit = game.unit(unit_id)
-        if unit is not None:
-            unit.controlled = False
-            unit.kill()
-    for unit in game.units(lane=PLAYER):
-        if unit.owner != PLAYER and not unit.is_fighter and "king" not in unit.type:
-            unit.kill()
+    game.clear_wave(PLAYER)
     orders.clear()
     tell_state(game)
-    if run["wave_ended"]:
-        back_soon(game)
-
-
-def waiting(game):
-    if run["phase"] == "resetting":
-        run["phase"] = "waiting"
-        game.speed = None
-        tell_state(game)
 
 
 def tell_state(game, phase=None):
@@ -253,7 +228,7 @@ def order_units(game, kind, sent):
             plan.move(at, place, sent["x"], sent["z"])
         else:
             command(game, unit, ("attack", target.id))
-            key = run["fighters"].get(target.id) or fighter_key(target.type, target.x, target.z)
+            key = run["fighters"].get(target.id) or fighter_key(target.type, *(target.home or (target.x, target.z)))
             plan.attack(at, place, key)
 
 
@@ -273,12 +248,11 @@ def give(game, attacker, order):
 
 
 def command(game, unit, order):
-    """The unit leaves its AI and follows the order."""
-    unit.controlled = True
+    """The unit leaves its AI and follows the order. The server gives it back to its AI once done."""
     if order[0] == "move":
-        unit.order_move(order[1], order[2])
+        unit.order_move(order[1], order[2], release=True)
     else:
-        unit.order_attack(game.unit(order[1]))
+        unit.order_attack(game.unit(order[1]), release=True)
     orders[unit.id] = order
     game.tell(PLAYER, "aim", {"unit": unit.id, "order": list(order)})
     if weighing["timer"] is None:
@@ -287,9 +261,8 @@ def command(game, unit, order):
 
 @modes.on("unit.order_done")
 def order_finished(ev):
-    """Nothing left to do: its own AI takes the unit again until the next order."""
+    """Nothing left to do: its own AI has the unit again until the next order."""
     if orders.pop(ev.unit.id, None) is not None:
-        ev.unit.controlled = False
         ev.game.tell(PLAYER, "aim", {"unit": ev.unit.id, "order": None})
 
 
