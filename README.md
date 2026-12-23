@@ -22,7 +22,7 @@ Your goal is to make the winner's build leak as much as possible. A leak occurs 
 
 Your score is based on the percentage of the wave's bounty that survives. Mercenaries count in addition to the wave, so scores can exceed 100. If the defenders clear the wave, you score 0.
 
-After each attempt, the game tells you whether you beat the winner's original leak score. You can keep trying as often as you like.
+After each attempt, the game tells you whether you beat the winner's original leak score. The first time you beat it, a picture appears in the middle of the screen until you select **Ok**. Every other new personal best is announced as **New record** with your score. You can keep trying as often as you like.
 
 ## Improving your attack
 

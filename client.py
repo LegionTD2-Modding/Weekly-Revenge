@@ -26,6 +26,7 @@ from .score import (
     BLUE,
     IMAGES,
     attackers,
+    celebration,
     covers_spawn,
     message,
     outermost,
@@ -155,6 +156,16 @@ def scored(ev):
     kind = verdict(d["score"], d["goal"], d["best"])
     ui.toast(marked(message(kind, d["score"], d["goal"], d["best"], state["winner"]["displayName"])),
              seconds=RESULT_SECONDS, image=IMAGES[kind])
+    celebrate(celebration(d["score"], d["goal"], d["best"]), d["score"], d["goal"])
+
+
+def celebrate(what, score, goal):
+    winner = state["winner"]["displayName"]
+    if what == "first":
+        ui.image_popup("revenge.png", title=HEADER, header=f"You beat {winner}!",
+                       text=f"Your score: {score}. Their score: {goal}.")
+    elif what == "record":
+        ui.announce(f"NEW RECORD: {score}", top="win-top.png")
 
 
 @modes.told("best")

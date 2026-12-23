@@ -43,6 +43,14 @@ def verdict(score, goal, best):
     return "beat" if best <= goal else "record"
 
 
+def celebration(score, goal, best):
+    """What the screen shows for a run: "first" when the goal falls for the first time, "record" for
+    any other new best, None for the rest."""
+    if score <= best:
+        return None
+    return "first" if verdict(score, goal, best) == "beat" else "record"
+
+
 # The game's own images for each verdict.
 IMAGES = {"short": "icons/Leaked.png", "beat": "icons/LeakedThem.png", "record": "icons/LeakedThem.png", "behind": "icons/LeakedThem.png"}
 
